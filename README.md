@@ -259,7 +259,10 @@ commands.
   the channel you ran it from alone. Guild IDs listed in `WIPE_BLACKLIST` in
   `.env` are immune for everyone, bot owners included - not just to `!wipe` but
   to every destructive command (a wipe-style `!backup load`, `!rollback`, and
-  `!failsafe`) - a safety net against a mistyped or careless purge.
+  `!failsafe`) - a safety net against a mistyped or careless purge. The GWPD
+  server (`1561145119384535062`) is always on that list, baked in rather than
+  env-controlled, since it's the operator's own server rather than just one
+  the bot happens to be in.
 - `!backup cancel` stops a load after the current step.
 - `!backup list`, `!backup info <id>` and `!backup delete <id>` manage your backups. You can keep up
   to 25 manual backups.

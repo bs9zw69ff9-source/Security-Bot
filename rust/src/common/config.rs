@@ -65,9 +65,19 @@ pub static BOT_OWNER_IDS: Lazy<HashSet<String>> = Lazy::new(|| {
 /// Guild IDs that no destructive command may ever touch, even for a bot owner:
 /// a safety net so a mistyped or careless action can't take out a server you've
 /// marked off. Blocks `!wipe`, a destructive `!backup load`, `!rollback`, and
-/// `!failsafe` alike. Comma-separated in WIPE_BLACKLIST, which is the only
-/// source: nothing is protected unless it's listed there.
-pub static WIPE_BLACKLIST: Lazy<HashSet<u64>> = Lazy::new(|| parse_wipe_blacklist(&env_csv("WIPE_BLACKLIST")));
+/// `!failsafe` alike. Comma-separated in WIPE_BLACKLIST, merged with the
+/// always-protected list below.
+///
+/// The GWPD server (`state::applications::GWPD_GUILD`) is always protected,
+/// on top of whatever WIPE_BLACKLIST adds, and not removable through the
+/// environment: it's a server this bot's own operator runs, not just one it
+/// happens to be in.
+pub const ALWAYS_WIPE_PROTECTED: &[u64] = &[1561145119384535062];
+pub static WIPE_BLACKLIST: Lazy<HashSet<u64>> = Lazy::new(|| {
+    let mut set = parse_wipe_blacklist(&env_csv("WIPE_BLACKLIST"));
+    set.extend(ALWAYS_WIPE_PROTECTED.iter().copied());
+    set
+});
 
 /// The guild IDs in a WIPE_BLACKLIST value. Non-numeric entries are ignored.
 fn parse_wipe_blacklist(entries: &[String]) -> HashSet<u64> {
@@ -262,16 +272,25 @@ pub fn now_ms() -> i64 {
 mod tests {
     use super::*;
 
-    /// Only what WIPE_BLACKLIST lists is protected: an empty value protects
-    /// nothing (no guild is built in any more), and junk entries are skipped.
+    /// Parsing WIPE_BLACKLIST's own value: an empty value is empty, and junk
+    /// entries are skipped. The baked-in GWPD guild isn't part of this - it's
+    /// merged in afterwards, see `the_gwpd_guild_is_always_protected` below.
     #[test]
-    fn the_blacklist_is_only_what_the_env_lists() {
-        assert!(parse_wipe_blacklist(&[]).is_empty(), "nothing is protected by default");
+    fn parsing_the_env_value_skips_junk() {
+        assert!(parse_wipe_blacklist(&[]).is_empty());
         let listed = parse_wipe_blacklist(&["1541171641218764850".into(), "not-a-guild".into(), "42".into()]);
         assert_eq!(listed, HashSet::from([1541171641218764850, 42]));
     }
 
-    /// A guild not in WIPE_BLACKLIST is wipeable.
+    /// The GWPD server can't be wiped no matter what WIPE_BLACKLIST says -
+    /// it's baked in, not something the environment can turn off.
+    #[test]
+    fn the_gwpd_guild_is_always_protected() {
+        assert!(is_wipe_protected(1561145119384535062));
+        assert!(WIPE_BLACKLIST.contains(&1561145119384535062));
+    }
+
+    /// A guild not in WIPE_BLACKLIST and not the baked-in GWPD guild is wipeable.
     /// Probe for an id guaranteed to be outside the current set, so the test
     /// holds even if WIPE_BLACKLIST happens to be set in the environment.
     #[test]
